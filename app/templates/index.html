@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Proxmox VE - ISO Factory</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>Proxmox VE - ISO Factory</h1>
+            <a href="{{ url_for('main.logout') }}" class="logout-link">Logout</a>
+        </div>
+
+        <form id="buildForm">
+            <div class="form-group">
+                <label for="iso_url">ISO URL:</label>
+                <input type="text" id="iso_url" name="iso_url" value="https://enterprise.proxmox.com/iso/proxmox-ve_8.4-1.iso">
+            </div>
+
+            <div class="form-group">
+                <label for="toml_content">TOML Answer File:</label>
+                <textarea id="toml_content" name="toml_content" rows="30">{{ default_toml }}</textarea>
+            </div>
+
+            <div class="form-group">
+                <label>
+                    <input type="checkbox" id="enable_netbird" name="enable_netbird">
+                    Enable Netbird LXC Deployment
+                </label>
+            </div>
+
+            <div id="netbird_config" class="netbird-section hidden">
+                <h2>Netbird Configuration</h2>
+
+                <div class="form-group">
+                    <label for="netbird_key">Netbird Setup Key: *</label>
+                    <input type="text" id="netbird_key" name="netbird_key" placeholder="Enter your Netbird setup key">
+                </div>
+
+                <div class="form-group">
+                    <label>
+                        <input type="checkbox" id="use_dhcp" name="use_dhcp" checked>
+                        Use DHCP for LXC Container
+                    </label>
+                </div>
+
+                <div id="static_ip_fields" class="hidden">
+                    <div class="form-group">
+                        <label for="static_ip">Static IP/CIDR: *</label>
+                        <input type="text" id="static_ip" name="static_ip" placeholder="e.g., 192.168.1.100/24">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="gateway">Gateway IP: *</label>
+                        <input type="text" id="gateway" name="gateway" placeholder="e.g., 192.168.1.1">
+                    </div>
+                </div>
+
+                <details class="advanced-options">
+                    <summary>Advanced Options</summary>
+
+                    <div class="form-group">
+                        <label for="container_id">Container ID:</label>
+                        <input type="text" id="container_id" name="container_id" placeholder="Auto-generated if empty">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="hostname">Hostname:</label>
+                        <input type="text" id="hostname" name="hostname" placeholder="netbird-{CTID} if empty">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="dns">DNS Server:</label>
+                        <input type="text" id="dns" name="dns" value="8.8.8.8">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="bridge">Network Bridge:</label>
+                        <input type="text" id="bridge" name="bridge" value="vmbr0">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="memory">Memory (MB):</label>
+                        <input type="text" id="memory" name="memory" value="512">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="cores">CPU Cores:</label>
+                        <input type="text" id="cores" name="cores" value="1">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="disk_size">Disk Size (GB):</label>
+                        <input type="text" id="disk_size" name="disk_size" value="8">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="storage">Storage:</label>
+                        <input type="text" id="storage" name="storage" value="local-lvm">
+                    </div>
+                </details>
+            </div>
+
+            <button type="submit" id="buildButton">Build ISO</button>
+        </form>
+
+        <div id="status"></div>
+        <div id="result"></div>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>

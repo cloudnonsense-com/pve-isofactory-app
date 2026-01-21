@@ -1,0 +1,42 @@
+services:
+  pve-isofactory:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: pve-isofactory
+    ports:
+      - "5000:5000"
+
+    environment:
+      - APP_USERNAME=admin
+      - APP_PASSWORD=changeme
+      # Generate with: python -c "import secrets; print(secrets.token_hex(32))"
+      - SECRET_KEY=<secret_key>
+
+    volumes:
+      - pve-isofactory-cache-isos:/app/cache/isos
+      - pve-isofactory-cache-profiles:/app/cache/profiles
+
+    restart: unless-stopped
+
+    # Resource limits
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 4G
+        reservations:
+          cpus: '1'
+          memory: 2G
+
+    # Health check
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  pve-isofactory-cache-isos:
+  pve-isofactory-cache-profiles:

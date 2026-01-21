@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Dashboard - Proxmox VE - ISO Factory</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+</head>
+<body>
+    <div class="container dashboard-container">
+        <div class="header">
+            <h1>Proxmox VE - ISO Factory</h1>
+            <div class="header-actions">
+                <a href="{{ url_for('main.new_profile') }}" class="btn btn-primary">+ New Profile</a>
+                <a href="{{ url_for('main.logout') }}" class="logout-link">Logout</a>
+            </div>
+        </div>
+
+        <h2>Saved Profiles</h2>
+
+        {% if profiles %}
+        <div class="profile-list">
+            {% for profile in profiles %}
+            <div class="profile-card" data-profile-name="{{ profile.name }}" data-profile-url="{{ url_for('main.edit_profile', name=profile.name) }}">
+                <div class="profile-info">
+                    <div class="profile-name">
+                        {{ profile.name }}
+                        {% if profile.has_netbird %}
+                        <span class="badge badge-netbird">Netbird</span>
+                        {% endif %}
+                    </div>
+                    <div class="profile-meta">
+                        <span class="iso-url" title="{{ profile.iso_url }}">{{ profile.iso_url | truncate(60) }}</span>
+                    </div>
+                    <div class="profile-timestamps">
+                        {% if profile.last_built_at %}
+                        <span>Last built: {{ profile.last_built_at[:10] }}</span>
+                        <span class="separator">|</span>
+                        {% endif %}
+                        <span>Updated: {{ profile.updated_at[:10] if profile.updated_at else 'N/A' }}</span>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="empty-state">
+            <p>No profiles saved yet.</p>
+            <p>Create a new profile to save your ISO build configuration.</p>
+            <a href="{{ url_for('main.new_profile') }}" class="btn btn-primary">Create Your First Profile</a>
+        </div>
+        {% endif %}
+    </div>
+
+    <script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+</body>
+</html>

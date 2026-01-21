@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>{{ 'Edit' if edit_mode else 'New' }} Profile - Proxmox VE - ISO Factory</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>{{ 'Edit' if edit_mode else 'New' }} Profile</h1>
+            <a href="{{ url_for('main.dashboard') }}" class="back-link">&larr; Back to Dashboard</a>
+        </div>
+
+        <form id="profileForm">
+            <!-- Hidden fields for edit mode -->
+            <input type="hidden" id="edit_mode" value="{{ 'true' if edit_mode else 'false' }}">
+            <input type="hidden" id="original_name" value="{{ profile.name if profile else '' }}">
+
+            <div class="form-group">
+                <label for="profile_name">Profile Name: *</label>
+                <input type="text" id="profile_name" name="profile_name"
+                       value="{{ profile.name if profile else '' }}"
+                       placeholder="e.g., Production Server" required>
+            </div>
+
+            <div class="form-group">
+                <label for="iso_url">ISO URL: *</label>
+                <input type="text" id="iso_url" name="iso_url"
+                       value="{{ profile.iso_url if profile else 'https://enterprise.proxmox.com/iso/proxmox-ve_8.4-1.iso' }}">
+            </div>
+
+            <div class="form-group">
+                <label for="toml_content">TOML Answer File: *</label>
+                <textarea id="toml_content" name="toml_content" rows="30">{{ profile.toml_content if profile else default_toml }}</textarea>
+            </div>
+
+            <div class="form-group">
+                <label>
+                    <input type="checkbox" id="enable_netbird" name="enable_netbird"
+                           {% if profile and profile.netbird_config %}checked{% endif %}>
+                    Enable Netbird LXC Deployment
+                </label>
+            </div>
+
+            <div id="netbird_config" class="netbird-section {% if not (profile and profile.netbird_config) %}hidden{% endif %}">
+                <h2>Netbird Configuration</h2>
+
+                <div class="form-group">
+                    <label for="netbird_key">Netbird Setup Key: *</label>
+                    <input type="text" id="netbird_key" name="netbird_key"
+                           value="{{ profile.netbird_config.setup_key if profile and profile.netbird_config else '' }}"
+                           placeholder="Enter your Netbird setup key">
+                </div>
+
+                <div class="form-group">
+                    <label>
+                        <input type="checkbox" id="use_dhcp" name="use_dhcp"
+                               {% if not profile or not profile.netbird_config or profile.netbird_config.use_dhcp %}checked{% endif %}>
+                        Use DHCP for LXC Container
+                    </label>
+                </div>
+
+                <div id="static_ip_fields" class="{% if not profile or not profile.netbird_config or profile.netbird_config.use_dhcp %}hidden{% endif %}">
+                    <div class="form-group">
+                        <label for="static_ip">Static IP/CIDR: *</label>
+                        <input type="text" id="static_ip" name="static_ip"
+                               value="{{ profile.netbird_config.static_ip if profile and profile.netbird_config else '' }}"
+                               placeholder="e.g., 192.168.1.100/24">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="gateway">Gateway IP: *</label>
+                        <input type="text" id="gateway" name="gateway"
+                               value="{{ profile.netbird_config.gateway if profile and profile.netbird_config else '' }}"
+                               placeholder="e.g., 192.168.1.1">
+                    </div>
+                </div>
+
+                <details class="advanced-options">
+                    <summary>Advanced Options</summary>
+
+                    <div class="form-group">
+                        <label for="container_id">Container ID:</label>
+                        <input type="text" id="container_id" name="container_id"
+                               value="{{ profile.netbird_config.container_id if profile and profile.netbird_config and profile.netbird_config.container_id else '' }}"
+                               placeholder="Auto-generated if empty">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="hostname">Hostname:</label>
+                        <input type="text" id="hostname" name="hostname"
+                               value="{{ profile.netbird_config.hostname if profile and profile.netbird_config and profile.netbird_config.hostname else '' }}"
+                               placeholder="netbird-{CTID} if empty">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="dns">DNS Server:</label>
+                        <input type="text" id="dns" name="dns"
+                               value="{{ profile.netbird_config.dns if profile and profile.netbird_config and profile.netbird_config.dns else '8.8.8.8' }}">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="bridge">Network Bridge:</label>
+                        <input type="text" id="bridge" name="bridge"
+                               value="{{ profile.netbird_config.bridge if profile and profile.netbird_config and profile.netbird_config.bridge else 'vmbr0' }}">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="memory">Memory (MB):</label>
+                        <input type="text" id="memory" name="memory"
+                               value="{{ profile.netbird_config.memory if profile and profile.netbird_config and profile.netbird_config.memory else '512' }}">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="cores">CPU Cores:</label>
+                        <input type="text" id="cores" name="cores"
+                               value="{{ profile.netbird_config.cores if profile and profile.netbird_config and profile.netbird_config.cores else '1' }}">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="disk_size">Disk Size (GB):</label>
+                        <input type="text" id="disk_size" name="disk_size"
+                               value="{{ profile.netbird_config.disk_size if profile and profile.netbird_config and profile.netbird_config.disk_size else '8' }}">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="storage">Storage:</label>
+                        <input type="text" id="storage" name="storage"
+                               value="{{ profile.netbird_config.storage if profile and profile.netbird_config and profile.netbird_config.storage else 'local-lvm' }}">
+                    </div>
+                </details>
+            </div>
+
+            <div class="form-actions">
+                <div class="form-actions-left">
+                    <button type="button" id="saveButton" class="btn btn-secondary" onclick="saveProfile()">Save</button>
+                    <button type="button" id="buildButton" class="btn btn-primary" onclick="buildProfile()">Build</button>
+                </div>
+                <div class="form-actions-right">
+                    <button type="button" id="deleteButton" class="btn btn-danger" onclick="confirmDelete()" {% if not edit_mode %}style="display:none;"{% endif %}>Delete</button>
+                </div>
+            </div>
+        </form>
+
+        <div id="status"></div>
+        <div id="result"></div>
+    </div>
+
+    <!-- Delete Confirmation Modal -->
+    <div id="delete-modal" class="modal hidden">
+        <div class="modal-content">
+            <h3>Delete Profile</h3>
+            <p>Are you sure you want to delete "<span id="delete-profile-name"></span>"?</p>
+            <p class="modal-warning">This action cannot be undone.</p>
+            <div class="modal-actions">
+                <button class="btn btn-secondary" onclick="closeDeleteModal()">Cancel</button>
+                <button class="btn btn-danger" onclick="deleteProfile()">Delete</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/profile_form.js') }}"></script>
+</body>
+</html>

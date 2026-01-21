@@ -1,0 +1,26 @@
+# Proxmox VE Auto-Install Answer File Template
+# See: https://pve.proxmox.com/wiki/Automated_Installation
+
+[global]
+keyboard = "en-gb"                      # Keyboard layout
+country = "gb"                          # Country code for mirror selection
+fqdn = "hostname.example.com"           # Fully qualified domain name
+mailto = "admin@example.com"            # Admin email for notifications
+timezone = "UTC"                        # Timezone (e.g., Europe/London, America/New_York)
+root_password = "your_password"         # Root password (use strong password!)
+root_ssh_keys = [
+    "ssh-ed25519 AAAA... user@host"     # Public SSH key(s) for root access
+]
+
+[network]
+source = "from-answer"                  # Use static IP from this file
+cidr = "192.168.1.100/24"               # IP address with subnet mask
+dns = "192.168.1.1"                     # DNS server
+gateway = "192.168.1.1"                 # Default gateway
+filter.ID_NET_NAME_MAC = "*abcdef"      # NIC filter by MAC suffix (optional)
+
+[disk-setup]
+filesystem = "ext4"                     # Filesystem: ext4, xfs, zfs, btrfs
+disk_list = ["sda"]                     # Target disk(s) for installation
+lvm.swapsize = 0                        # Swap size in GB (0 = no swap)
+lvm.maxroot = 64                        # Max root partition size in GB

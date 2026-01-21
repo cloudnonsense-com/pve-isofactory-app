@@ -1,0 +1,146 @@
+#!/bin/bash
+
+set -e
+
+# Configuration injected by ISO Factory
+TEMPLATE="local:vztmpl/debian-12-standard_12.7-1_amd64.tar.zst"
+TEMPLATE_FILENAME="debian-12-standard_12.7-1_amd64.tar.zst"
+TEMPLATE_URL="http://download.proxmox.com/images/system/debian-12-standard_12.7-1_amd64.tar.zst"
+TEMPLATE_DIR="/var/lib/vz/template/cache"
+STORAGE="{{ storage }}"
+MEMORY={{ memory }}
+SWAP={{ memory }}
+CORES={{ cores }}
+DISK_SIZE={{ disk_size }}
+NETBIRD_KEY="{{ netbird_key }}"
+CTID="{{ container_id }}"
+HOSTNAME="{{ hostname }}"
+DNS="{{ dns }}"
+BRIDGE="{{ bridge }}"
+{% if use_dhcp %}
+USE_DHCP=true
+STATIC_IP=""
+GATEWAY=""
+{% else %}
+USE_DHCP=false
+STATIC_IP="{{ static_ip }}"
+GATEWAY="{{ gateway }}"
+{% endif %}
+
+# Output functions
+print_info() {
+    echo -e "\033[0;32m[INFO]\033[0m $1"
+}
+
+print_error() {
+    echo -e "\033[0;31m[ERROR]\033[0m $1"
+}
+
+print_warning() {
+    echo -e "\033[1;33m[WARNING]\033[0m $1"
+}
+
+# Download Debian template if missing
+download_template_if_missing() {
+    local template_path="$TEMPLATE_DIR/$TEMPLATE_FILENAME"
+
+    if [[ -f "$template_path" ]]; then
+        print_info "Template already exists: $template_path"
+        return 0
+    fi
+
+    print_warning "Template not found: $template_path"
+    print_info "Downloading Debian 12 template from Proxmox repository..."
+
+    mkdir -p "$TEMPLATE_DIR"
+
+    if curl -f -L -o "$template_path" "$TEMPLATE_URL"; then
+        print_info "Template downloaded successfully"
+    else
+        print_error "Failed to download template from $TEMPLATE_URL"
+        exit 1
+    fi
+}
+
+# Auto-generate CTID if not provided
+if [[ -z "$CTID" ]]; then
+    CTID=$(pvesh get /cluster/nextid)
+    print_info "Auto-generated container ID: $CTID"
+fi
+
+# Set hostname if not provided
+if [[ -z "$HOSTNAME" ]]; then
+    HOSTNAME="netbird-$CTID"
+fi
+
+# Configure network settings
+if [[ "$USE_DHCP" == true ]]; then
+    NET_CONFIG="name=eth0,bridge=$BRIDGE,ip=dhcp"
+    print_info "Network: DHCP on bridge $BRIDGE"
+else
+    NET_CONFIG="name=eth0,bridge=$BRIDGE,ip=$STATIC_IP,gw=$GATEWAY"
+    print_info "Network: Static IP $STATIC_IP via $GATEWAY on bridge $BRIDGE"
+fi
+
+# Check and download template if needed
+download_template_if_missing
+
+print_info "Creating LXC container $CTID ($HOSTNAME)..."
+print_info "Resources: ${MEMORY}MB RAM, ${CORES} cores, ${DISK_SIZE}GB disk"
+
+# Create the container
+pct create "$CTID" "$TEMPLATE" \
+    --hostname "$HOSTNAME" \
+    --memory "$MEMORY" \
+    --swap "$SWAP" \
+    --cores "$CORES" \
+    --rootfs "$STORAGE:$DISK_SIZE" \
+    --net0 "$NET_CONFIG" \
+    --nameserver "$DNS" \
+    --features nesting=1 \
+    --unprivileged 1 \
+    --start 0
+
+print_info "Container created successfully"
+
+# Start the container
+print_info "Starting container..."
+pct start "$CTID"
+
+# Wait for container to be ready
+print_info "Waiting for container to be ready..."
+sleep 5
+
+# Update and install dependencies
+print_info "Updating package lists..."
+pct exec "$CTID" -- bash -c "apt-get update"
+
+print_info "Installing dependencies..."
+pct exec "$CTID" -- bash -c "DEBIAN_FRONTEND=noninteractive apt-get install -y curl ca-certificates"
+
+# Install Netbird
+print_info "Installing Netbird..."
+pct exec "$CTID" -- bash -c "curl -fsSL https://pkgs.netbird.io/install.sh | sh"
+
+# Setup Netbird with the provided key
+print_info "Configuring Netbird with setup key..."
+pct exec "$CTID" -- bash -c "netbird up --setup-key '$NETBIRD_KEY'"
+
+# Enable Netbird service
+print_info "Enabling Netbird service..."
+pct exec "$CTID" -- bash -c "systemctl enable netbird"
+pct exec "$CTID" -- bash -c "systemctl start netbird"
+
+# Summary
+print_info "================================================"
+print_info "Deployment Complete!"
+print_info "================================================"
+print_info "Container ID: $CTID"
+print_info "Hostname: $HOSTNAME"
+if [[ "$USE_DHCP" == true ]]; then
+    print_info "Network: DHCP"
+    print_info "To get IP: pct exec $CTID -- ip addr show eth0"
+else
+    print_info "Network: $STATIC_IP"
+fi
+print_info "================================================"

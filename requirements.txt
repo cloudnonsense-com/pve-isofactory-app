@@ -1,0 +1,15 @@
+# Flask and web framework
+Flask==3.0.0
+Werkzeug==3.1.5
+
+# HTTP requests
+requests==2.32.4
+
+# Templating
+Jinja2==3.1.6
+
+# YAML parsing
+PyYAML>=6.0
+
+# Production WSGI server
+gunicorn==22.0.0
