@@ -3,10 +3,8 @@
 set -e
 
 # Configuration injected by ISO Factory
-TEMPLATE="local:vztmpl/debian-12-standard_12.7-1_amd64.tar.zst"
-TEMPLATE_FILENAME="debian-12-standard_12.7-1_amd64.tar.zst"
-TEMPLATE_URL="http://download.proxmox.com/images/system/debian-12-standard_12.7-1_amd64.tar.zst"
 TEMPLATE_DIR="/var/lib/vz/template/cache"
+DEBIAN_MAJOR_VERSION="12"
 STORAGE="{{ storage }}"
 MEMORY={{ memory }}
 SWAP={{ memory }}
@@ -40,24 +38,48 @@ print_warning() {
     echo -e "\033[1;33m[WARNING]\033[0m $1"
 }
 
-# Download Debian template if missing
-download_template_if_missing() {
-    local template_path="$TEMPLATE_DIR/$TEMPLATE_FILENAME"
+# Find or download Debian template
+# Returns the template identifier (e.g., "local:vztmpl/debian-12-standard_12.7-1_amd64.tar.zst")
+find_or_download_template() {
+    local pattern="debian-${DEBIAN_MAJOR_VERSION}-standard"
 
-    if [[ -f "$template_path" ]]; then
-        print_info "Template already exists: $template_path"
+    # First, check if a matching template already exists locally
+    local existing_template
+    existing_template=$(find "$TEMPLATE_DIR" -maxdepth 1 -name "${pattern}*_amd64.tar.zst" -type f 2>/dev/null | sort -V | tail -1)
+
+    if [[ -n "$existing_template" ]]; then
+        local filename
+        filename=$(basename "$existing_template")
+        print_info "Found existing template: $filename"
+        TEMPLATE="local:vztmpl/$filename"
         return 0
     fi
 
-    print_warning "Template not found: $template_path"
-    print_info "Downloading Debian 12 template from Proxmox repository..."
+    print_warning "No Debian ${DEBIAN_MAJOR_VERSION} template found locally"
+    print_info "Searching for latest Debian ${DEBIAN_MAJOR_VERSION} template via pveam..."
 
-    mkdir -p "$TEMPLATE_DIR"
+    # Update template list
+    pveam update >/dev/null 2>&1 || true
 
-    if curl -f -L -o "$template_path" "$TEMPLATE_URL"; then
+    # Find the latest debian-12-standard template from available list
+    local latest_template
+    latest_template=$(pveam available --section system 2>/dev/null | grep -E "^\s*system\s+${pattern}" | awk '{print $2}' | sort -V | tail -1)
+
+    if [[ -z "$latest_template" ]]; then
+        print_error "Could not find any Debian ${DEBIAN_MAJOR_VERSION} template in Proxmox repository"
+        print_error "Available templates:"
+        pveam available --section system | grep -i debian || true
+        exit 1
+    fi
+
+    print_info "Found latest template: $latest_template"
+    print_info "Downloading template (this may take a few minutes)..."
+
+    if pveam download local "$latest_template"; then
         print_info "Template downloaded successfully"
+        TEMPLATE="local:vztmpl/$latest_template"
     else
-        print_error "Failed to download template from $TEMPLATE_URL"
+        print_error "Failed to download template: $latest_template"
         exit 1
     fi
 }
@@ -82,8 +104,9 @@ else
     print_info "Network: Static IP $STATIC_IP via $GATEWAY on bridge $BRIDGE"
 fi
 
-# Check and download template if needed
-download_template_if_missing
+# Find or download template (sets TEMPLATE variable)
+TEMPLATE=""
+find_or_download_template
 
 print_info "Creating LXC container $CTID ($HOSTNAME)..."
 print_info "Resources: ${MEMORY}MB RAM, ${CORES} cores, ${DISK_SIZE}GB disk"
